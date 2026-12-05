@@ -142,3 +142,27 @@ Lambda の計装が付ける AWS のアカウント ID（`cloud.account.id`）�
 
 Terraform を使ってAWS上にリソースを作成する。  
 詳細は [tf/README.md](./tf/README.md) を参照。
+
+
+## Dependabot の PR の自動マージ
+
+条件を満たす Dependabot の PR は、CI が通ると自動でマージされる（[zaki3mymy/nandemo-oshirase#171](https://github.com/zaki3mymy/nandemo-oshirase/issues/171) と同じ仕組み）。
+CI（`.github/workflows/ci.yml`）の最後の `auto-merge` ジョブが判定し（[zaki3mymy/actions](https://github.com/zaki3mymy/actions) の `auto-merge.yml`）、GitHub の auto-merge を予約する。
+マージは、main の ruleset の必須チェック（`CI result`）がそろった時点で GitHub が行う。
+
+自動でマージされるのは、次をすべて満たす PR。
+
+- Dependabot が作った、main 向けの PR
+- `CI result` が成功している
+- メジャーアップデートを含まない（グループの PR は、どれか 1 つでもメジャーなら対象外）
+- terraform に影響がない（plan に差分がない。CI の対象のファイルが変わっておらず plan がスキップされた場合も含む）
+
+main にマージされると `deploy.yml` が本番に apply する。plan に差分がない PR だけをマージするので、apply で変わるものはない。
+
+条件を満たさない PR は、これまでどおり手でマージする。
+一度予約したあとに条件を満たさなくなった場合（リベースで plan に差分が出たなど）は、次の CI で予約を解除する。
+自動マージを止めたい PR は、PR の画面で「Disable auto-merge」を押す（ただし、Dependabot が PR を更新すると、条件を満たせば再び予約される）。
+
+auto-merge の予約は、ruleset の対象外にしていない GitHub App（merge の App）のトークンで行う。
+`GITHUB_TOKEN` でマージすると push のイベントが発火せず、`deploy.yml` が動かないため。
+App の Client ID と秘密鍵は、Dependabot secrets（`AUTO_MERGE_APP_CLIENT_ID`、`AUTO_MERGE_APP_PRIVATE_KEY`）に登録している（zaki3mymy/account-baseline で管理）。
