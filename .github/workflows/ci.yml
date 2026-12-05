@@ -319,7 +319,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: zaki3mymy/actions/.github/workflows/auto-merge.yml@main
+    # TODO: zaki3mymy/actions の PR のマージ後に @main にする
+    uses: zaki3mymy/actions/.github/workflows/auto-merge.yml@claude/dreamy-euler-8zceqf
     with:
       ci-result: ${{ needs.ci-result.result }}
       terraform-plan-result: ${{ needs.terraform-plan.result }}
