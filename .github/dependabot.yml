@@ -35,7 +35,9 @@ updates:
         patterns: ["*"]
 
   # 開発のツール（flake.lock の入力。nixpkgs を進めると uv などがまとめて新しくなる）
+  # 本番には関係しない開発用のツールだけなので、月次にする。
+  # 進めるたびにローカルと CI でツールのダウンロードし直しが走るため
   - package-ecosystem: "nix"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
