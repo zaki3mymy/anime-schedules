@@ -1,8 +1,8 @@
 from unittest.mock import Mock, patch
 
 import pytest
-from opentelemetry._logs._internal import ProxyLoggerProvider
-from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.logs import NoOpLoggerProvider
+from opentelemetry.sdk.logs import LoggerProvider
 
 from anime_schedules import lambda_function
 
@@ -71,10 +71,11 @@ def test_flushes_logs_even_when_handling_raises():
 
 
 def test_skips_flush_without_sdk():
-    # SDK が設定されていないときは、API の ProxyLoggerProvider が返る（force_flush が無い）
+    # SDK が設定されていないときは、API の ProxyLoggerProvider が返る（force_flush が無い）。
+    # ProxyLoggerProvider は公開されていないので、同じく force_flush の無い公開の NoOpLoggerProvider で代える
     with (
         patch.object(
-            lambda_function, "get_logger_provider", return_value=ProxyLoggerProvider()
+            lambda_function, "get_logger_provider", return_value=NoOpLoggerProvider()
         ),
         patch.object(lambda_function, "_fetch_schedule", return_value={"programs": []}),
     ):
