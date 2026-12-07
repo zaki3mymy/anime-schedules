@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from opentelemetry import metrics, trace
-from opentelemetry._logs import get_logger_provider
+from opentelemetry.logs import get_logger_provider
 
 ANNICT_ENDPOINT = "https://api.annict.com"
 # 実行の終わりにログを flush するときに待つ最大の時間。送り先は同じ実行環境の Collector（localhost）
