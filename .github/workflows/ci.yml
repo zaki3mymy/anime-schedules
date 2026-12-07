@@ -162,6 +162,10 @@ jobs:
         with:
           # deploy.yml と揃える
           terraform_version: 1.17.1
+          # ラッパーは -detailed-exitcode の終了コード 2（差分あり）を 0 にして返すので、無効にする。
+          # 有効のままだと has_changes が常に false になり、plan のコメントが No changes. になって、
+          # Dependabot の PR の auto-merge でも terraform に影響がないと判定されてしまう
+          terraform_wrapper: false
 
       - name: Configure AWS credentials
         id: aws
