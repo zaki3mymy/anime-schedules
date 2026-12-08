@@ -25,14 +25,17 @@ updates:
       python-minor-and-patch:
         update-types: ["minor", "patch"]
 
+  # Terraform のプロバイダは Dependabot で上げない（2026年12月の Terraform のサプライチェーン攻撃を受けて一時的に止めている）。
+  # 止めている間は、リリースの内容を確かめてから手で required_providers と .terraform.lock.hcl を更新する。
+  # 再開するときは、下のコメントアウトを戻す
   # Terraform のプロバイダ（required_providers と .terraform.lock.hcl）
-  - package-ecosystem: "terraform"
-    directory: "/tf"
-    schedule:
-      interval: "weekly"
-    groups:
-      terraform-providers:
-        patterns: ["*"]
+  # - package-ecosystem: "terraform"
+  #   directory: "/tf"
+  #   schedule:
+  #     interval: "weekly"
+  #   groups:
+  #     terraform-providers:
+  #       patterns: ["*"]
 
   # 開発のツール（flake.lock の入力。nixpkgs を進めると uv などがまとめて新しくなる）
   # 本番には関係しない開発用のツールだけなので、月次にする。
