@@ -165,4 +165,4 @@ main にマージされると `deploy.yml` が本番に apply する。plan に�
 
 auto-merge の予約は、ruleset の対象外にしていない GitHub App（merge の App）のトークンで行う。
 `GITHUB_TOKEN` でマージすると push のイベントが発火せず、`deploy.yml` が動かないため。
-App の Client ID と秘密鍵は、Dependabot secrets（`AUTO_MERGE_APP_CLIENT_ID`、`AUTO_MERGE_APP_PRIVATE_KEY`）に登録している（zaki3mymy/account-baseline で管理）。
+App の Client ID と秘密鍵は、Dependabot secrets（`AUTO_MERGE_APP_CLIENT_ID`、`AUTO_MERGE_APP_PRIVATE_KEY`）に登録している。
