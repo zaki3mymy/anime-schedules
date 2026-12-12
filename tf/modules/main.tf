@@ -1,6 +1,15 @@
+data "aws_caller_identity" "current" {}
+
+locals {
+  permissions_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.appname}-boundary"
+}
+
 resource "aws_iam_role" "main" {
   name        = "${var.appname}-role"
   description = "Role for ${var.appname}"
+
+  # 権限の上限。上限のポリシーはこのリポジトリの外で管理する
+  permissions_boundary = local.permissions_boundary_arn
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
