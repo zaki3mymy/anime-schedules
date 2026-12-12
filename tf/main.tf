@@ -43,7 +43,7 @@ locals {
   # otlphttp exporter はこの後ろに /v1/traces・/v1/metrics・/v1/logs を付けて送る
   grafana_otlp_endpoint = "https://otlp-gateway-prod-ap-northeast-0.grafana.net/otlp"
   # Grafana Cloud に送るための Authorization ヘッダーの値を置いた SSM パラメータ（このリポジトリの外で作る）
-  grafana_otlp_auth_parameter = "/app/grafana/prod/otlp_auth"
+  grafana_otlp_auth_parameter = "/app/account-baseline/grafana/prod/otlp-auth"
 }
 
 module "main" {
