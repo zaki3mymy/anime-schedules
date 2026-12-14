@@ -36,7 +36,7 @@ locals {
   # 自前の計装のレイヤーも uv.lock のバージョンで作る）。手で上げるときも、両方を同じバージョンにする
   otel_layer_arns = [
     "arn:aws:lambda:ap-northeast-1:184161586896:layer:opentelemetry-python-0_23_0:1",
-    "arn:aws:lambda:ap-northeast-1:184161586896:layer:opentelemetry-collector-amd64-0_24_0:1",
+    "arn:aws:lambda:ap-northeast-1:184161586896:layer:opentelemetry-collector-amd64-0_25_0:1",
   ]
 
   # Grafana Cloud の OTLP の送信先（スタックの OTLP の URL に /otlp を付けたもの）。
