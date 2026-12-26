@@ -23,6 +23,9 @@
             # Python 本体は入れない。uv が .python-version を見て入れる（CI の setup-uv と同じ）
             # ruff などの Python のツールは、uv.lock で管理する（uv run で使う）
             uv
+            pre-commit
+            # pre-commit のフック（Terraform のファイル構成の検査）で使う
+            conftest
             # terraform は unfree でビルド済みのものがなく、ソースからのビルドに時間がかかるので入れない（別に入れる）
           ];
         };

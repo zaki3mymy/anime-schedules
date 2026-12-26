@@ -1,30 +1,3 @@
-terraform {
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.71"
-    }
-  }
-
-  required_version = ">= 1.7.0"
-
-  # `terraform init`のときに`-backend-config`で以下の値を設定する
-  # -backend-config="bucket=<BUCKET_NAME>"
-  # -backend-config="key=anime-schedules/terraform.tfstate"
-  # -backend-config="region=ap-northeast-1"
-  backend "s3" {
-  }
-}
-
-provider "aws" {
-  region = "ap-northeast-1"
-  default_tags {
-    tags = {
-      "AppName" = local.appname
-    }
-  }
-}
-
 locals {
   appname = "anime-schedules"
   # OTel Lambdaレイヤー: Python計装レイヤー + コレクターレイヤー（どちらもコミュニティ製）
