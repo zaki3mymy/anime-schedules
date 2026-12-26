@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # キャッシュ（nix のストア・uv・pre-commit）は main への push で deploy.yml から呼ばれたときだけ保存する。
+  # PR で作ったキャッシュはその PR でしか使えないので、PR では読むだけにする
+  SAVE_CACHE: ${{ github.event_name != 'pull_request' }}
+
 jobs:
   # PR で、CI の対象のファイルが変わったかを判定する。変わっていなければ、ほかのジョブはスキップする。
   # deploy.yml から呼ばれたとき（push）と手で実行したときは、常にすべてのジョブを動かす
@@ -24,6 +29,7 @@ jobs:
       pull-requests: read # PR の変更ファイルの一覧を取るため
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      all_files: ${{ steps.filter.outputs.all_files }}
     steps:
       - name: Check changed files
         id: filter
@@ -33,46 +39,116 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "all_files=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # 名前を変えたファイルは、変更前の名前も判定に入れる（src から外へ移した場合など）
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
           code=false
+          all_files=false
           while IFS= read -r f; do
             case "$f" in
               src/* | tests/* | tf/* | scripts/* | \
               pyproject.toml | uv.lock | .python-version | Containerfile | \
+              .pre-commit-config.yaml | flake.nix | flake.lock | \
               .github/workflows/ci.yml)
                 echo "matched: $f"
                 code=true
                 ;;
             esac
+            # 検査の決まり（フックとそのバージョン）やツールのバージョンが変わったら、
+            # 変わっていないファイルも結果が変わりうるので、すべてのファイルを検査する
+            case "$f" in
+              .pre-commit-config.yaml | flake.nix | flake.lock | uv.lock)
+                all_files=true
+                ;;
+            esac
           done < "$RUNNER_TEMP/files.txt"
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "all_files=$all_files" | tee -a "$GITHUB_OUTPUT"
 
-  lint:
+  # lint と形式の検査は pre-commit に集めて、手元と同じフックを flake.nix の devShell の中で実行する
+  pre-commit:
     runs-on: ubuntu-latest
-    name: Lint (ruff)
+    name: Pre-commit checks
     needs: changes
     if: needs.changes.outputs.code == 'true'
     steps:
+      # PR では、マージコミットとその親（マージ先のブランチ）との差分で、変わったファイルだけを検査するので、親まで取る
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          fetch-depth: 2
 
-      # ruff のバージョンは uv.lock（dev グループ）で固定している
+      # flakes は既定で有効。github: の入力の取得には github.token を使う
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
+
+      # ツールが変わるのは flake.nix・flake.lock が変わったときだけなので、それをキーにする。
+      # キーが違う古いキャッシュは復元しない（使わなくなったストアのパスまで入り、キャッシュが大きくなり続けるため）
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          save: ${{ env.SAVE_CACHE }}
+
+      # uv のパッケージのキャッシュと、pre-commit のフックの環境。保存は最後のステップで、SAVE_CACHE のときだけ行う
+      - name: Restore uv and pre-commit cache
+        id: tool-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.cache/pre-commit
+          key: tools-${{ runner.os }}-${{ hashFiles('uv.lock', '.pre-commit-config.yaml', 'flake.lock') }}
+          restore-keys: tools-${{ runner.os }}-
+
+      # devShell の用意（ツールの取得）を、ほかのステップと分けて時間を見られるようにする
+      - name: Set up dev shell
+        run: nix develop -c pre-commit --version
+
+      # ruff のバージョンは uv.lock（dev グループ）で固定している。
+      # --locked: pyproject.toml と uv.lock が食い違っていたら失敗させる
       - name: Install dependencies
-        run: uv sync --locked --dev
+        run: nix develop -c uv sync --locked --dev
 
-      - name: Ruff check
-        run: uv run ruff check src tests
+      # terraform は flake に入れていない（unfree でビルド済みのものがない）ので、ここで入れる
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          # deploy.yml と揃える
+          terraform_version: 1.17.1
 
-      - name: Ruff format check
-        run: uv run ruff format --check --diff src tests
+      # backend（S3）に接続しないので AWS の認証情報は不要
+      - name: Terraform init (for validate)
+        run: terraform -chdir=tf init -backend=false -input=false
+
+      # pre-commit/action は内部で Node.js 20 向けの actions/cache を使うため、直接実行する。
+      # PR では、手元でコミットするときと同じく、変わったファイルだけを検査する（changes ジョブの all_files を参照）
+      - name: Run pre-commit
+        env:
+          ALL_FILES: ${{ needs.changes.outputs.all_files }}
+        run: |
+          if [ "$ALL_FILES" = "true" ]; then
+            target=(--all-files)
+          else
+            target=(--from-ref HEAD^1 --to-ref HEAD)
+          fi
+          nix develop -c pre-commit run "${target[@]}" --show-diff-on-failure --color=always
+
+      # uv のキャッシュから、CI で取り直したほうが速いもの（ビルド済みの wheel 以外）を消してから保存する
+      - name: Prune uv cache
+        if: env.SAVE_CACHE == 'true' && steps.tool-cache.outputs.cache-hit != 'true'
+        run: nix develop -c uv cache prune --ci
+
+      - name: Save uv and pre-commit cache
+        if: env.SAVE_CACHE == 'true' && steps.tool-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.cache/pre-commit
+          key: ${{ steps.tool-cache.outputs.cache-primary-key }}
 
   test:
     runs-on: ubuntu-latest
@@ -118,34 +194,11 @@ jobs:
             anime-schedules:ci \
             python -c "import lambda_function; print('handler:', lambda_function.lambda_handler)"
 
-  terraform:
-    runs-on: ubuntu-latest
-    name: Terraform fmt / validate
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          # deploy.yml と揃える
-          terraform_version: 1.17.1
-
-      - name: Terraform fmt
-        run: terraform -chdir=tf fmt -check -recursive -diff
-
-      # backend（S3）に接続しないので AWS の認証情報は不要
-      - name: Terraform init
-        run: terraform -chdir=tf init -backend=false -input=false
-
-      - name: Terraform validate
-        run: terraform -chdir=tf validate
-
   terraform-plan:
     name: Terraform Plan
     if: github.event_name == 'pull_request'
-    needs: terraform
+    # Terraform の整形と検証は pre-commit のジョブで行う
+    needs: pre-commit
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -301,7 +354,7 @@ jobs:
     runs-on: ubuntu-latest
     name: CI result
     if: always()
-    needs: [changes, lint, test, container, terraform, terraform-plan]
+    needs: [changes, pre-commit, test, container, terraform-plan]
     permissions: {}
     steps:
       - name: Check job results
