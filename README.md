@@ -39,6 +39,8 @@ Annict で「見てるアニメ」に登録しているアニメのうち、今�
 | ツール | 用途 |
 | --- | --- |
 | uv | Python と依存関係の管理 |
+| pre-commit | コミットの前の検査（[.pre-commit-config.yaml](.pre-commit-config.yaml)）。`pre-commit install` で git の hook に入れる |
+| conftest | pre-commit のフックで、Terraform のブロックを決まったファイルに書いているかを検査する |
 
 次のものは flake に入れていないので、別に入れる。
 
