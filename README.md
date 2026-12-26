@@ -72,11 +72,15 @@ uv sync
 uv run python src/anime_schedules/lambda_function.py
 ```
 
-テストと lint は以下で実行する。
+テストは以下で実行する。
 ```
 uv run pytest
-uv run ruff check src tests
-uv run ruff format --check src tests
+```
+
+lint と形式の検査（ruff、terraform fmt / validate、Terraform のファイル構成）は pre-commit で実行する。CI も同じフックを使う。
+```
+terraform -chdir=tf init -backend=false   # terraform validate のため、最初に 1 回だけ
+pre-commit run --all-files
 ```
 
 
