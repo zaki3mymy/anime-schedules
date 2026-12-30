@@ -25,6 +25,10 @@ dev = [
 # uv のバージョン。CI（setup-uv）もローカルもこの範囲の uv を使う。
 required-version = ">=0.13,<0.14"
 
+[tool.ruff.format]
+# パスを渡さないと、Markdown の中の Python のコードも整形するので外す（フックは .py を変えたときだけ動く）
+exclude = ["*.md"]
+
 [build-system]
 requires = ["uv_build>=0.11.32,<0.15"]
 build-backend = "uv_build"
