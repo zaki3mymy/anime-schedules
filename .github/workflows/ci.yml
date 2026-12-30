@@ -119,10 +119,6 @@ jobs:
           # deploy.yml と揃える
           terraform_version: 1.17.1
 
-      # backend（S3）に接続しないので AWS の認証情報は不要
-      - name: Terraform init (for validate)
-        run: terraform -chdir=tf init -backend=false -input=false
-
       # pre-commit/action は内部で Node.js 20 向けの actions/cache を使うため、直接実行する。
       # PR では、手元でコミットするときと同じく、変わったファイルだけを検査する（changes ジョブの all_files を参照）
       # gitleaks のフックはステージした変更だけを見て、CI では何も検査しないので飛ばす（gitleaks のジョブで検査する）

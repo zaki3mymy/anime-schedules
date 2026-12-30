@@ -27,6 +27,9 @@ fmt: ## コードを整形する（ファイルを書き換える）
 tf-fmt: ## Terraform を整形する（ファイルを書き換える）
 	terraform fmt -recursive tf
 
+# デプロイ用に init した .terraform があると、-backend=false でもその backend（S3）に接続するので、データの置き場所を分ける
+tf-validate: export TF_DATA_DIR := .terraform/validate
+
 .PHONY: tf-validate
 tf-validate: ## Terraform を検証する（backend の S3 には接続しない）
 	terraform -chdir=tf init -backend=false -input=false >/dev/null
