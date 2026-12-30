@@ -198,9 +198,10 @@ jobs:
 
   terraform-plan:
     name: Terraform Plan
-    if: github.event_name == 'pull_request'
-    # Terraform の整形と検証は pre-commit のジョブで行う
-    needs: pre-commit
+    # Terraform の整形と検証は pre-commit のジョブで行う。その成功は待たない。
+    # pre-commit の成果物は使わず、pre-commit が失敗したときは CI result が失敗になるため
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       id-token: write

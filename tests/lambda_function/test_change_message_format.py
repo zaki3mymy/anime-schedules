@@ -1,3 +1,5 @@
+import pytest
+
 from anime_schedules.lambda_function import _change_message_format
 
 
@@ -173,3 +175,28 @@ TOKYO MX
         },
     ]
     assert expected == actual
+
+
+@pytest.mark.parametrize(
+    ("episode", "expected"),
+    [
+        ({"episode": {"number_text": "第1話"}}, "第1話 N/A"),
+        ({"episode": {"title": "サブタイトル"}}, "N/A サブタイトル"),
+        ({}, "N/A N/A"),
+    ],
+)
+def test_fills_missing_episode_fields(episode, expected):
+    program = {
+        "started_at": "2025-07-10T13:30:00.000Z",
+        "channel": {"name": "TOKYO MX"},
+        "work": {"title": "title"},
+        **episode,
+    }
+
+    [message] = _change_message_format({"programs": [program]})
+
+    assert message["text"].splitlines()[-1] == expected
+
+
+def test_returns_no_messages_without_programs():
+    assert _change_message_format({}) == []
