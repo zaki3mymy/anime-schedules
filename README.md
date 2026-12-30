@@ -39,6 +39,7 @@ Annict で「見てるアニメ」に登録しているアニメのうち、今�
 | ツール | 用途 |
 | --- | --- |
 | uv | Python と依存関係の管理 |
+| gnumake | 開発で使うコマンド（[Makefile](Makefile) のターゲット） |
 | pre-commit | コミットの前の検査（[.pre-commit-config.yaml](.pre-commit-config.yaml)）。`pre-commit install` で git の hook に入れる |
 | conftest | pre-commit のフックで、Terraform のブロックを決まったファイルに書いているかを検査する |
 | gitleaks | 秘密情報の検査。pre-commit のフックでコミットする変更を、CI で PR のコミットを検査する |
@@ -73,16 +74,14 @@ uv sync
 uv run python src/anime_schedules/lambda_function.py
 ```
 
-テストは以下で実行する。
+テストや lint などのコマンドは、[Makefile](Makefile) のターゲットにまとめている。`make` だけを実行すると、一覧が出る。
 ```
-uv run pytest
+make test         # テスト
+make lint         # lint（1つの検査だけを動かすとき）
+make pre-commit   # コミットのときの検査を、すべてのファイルにする
 ```
 
-lint と形式の検査（ruff、terraform fmt / validate、Terraform のファイル構成）は pre-commit で実行する。CI も同じフックを使う。
-```
-terraform -chdir=tf init -backend=false   # terraform validate のため、最初に 1 回だけ
-pre-commit run --all-files
-```
+pre-commit のフックも、これらのターゲットを呼ぶ。CI も同じフックを使う。
 
 
 ## Local Development
