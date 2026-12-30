@@ -1,3 +1,5 @@
+import json
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
 import pytest
@@ -39,8 +41,62 @@ def test_push_when_programs_exist():
     ):
         lambda_function.lambda_handler({}, {})
 
-    push.assert_called_once()
-    assert len(push.call_args.args[0]) == 1
+    push.assert_called_once_with(
+        [{"type": "text", "text": "title\n2025/07/10 22:30:00\nTOKYO MX\nN/A N/A"}]
+    )
+
+
+def test_fetches_schedule_of_today_in_jst():
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            # UTC では 7/9、日本時間では 7/10 の 0:30
+            now = datetime(2025, 7, 9, 15, 30, tzinfo=UTC)
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+
+    with (
+        patch.object(lambda_function, "datetime", FixedDatetime),
+        patch.object(
+            lambda_function, "_fetch_schedule", return_value={"programs": []}
+        ) as fetch,
+    ):
+        lambda_function.lambda_handler({}, {})
+
+    fetch.assert_called_once_with(datetime(2025, 7, 10, 0, 30, tzinfo=UTC))
+
+
+@pytest.mark.parametrize("name", ["ANNICT_TOKEN", "NOTIFY_API_KEY", "NOTIFY_ENDPOINT"])
+def test_fails_before_fetching_when_env_is_missing(monkeypatch, name):
+    monkeypatch.delenv(name)
+
+    with (
+        patch.object(lambda_function, "_fetch_schedule") as fetch,
+        pytest.raises(KeyError, match=f"'{name}' is not set"),
+    ):
+        lambda_function.lambda_handler({}, {})
+
+    fetch.assert_not_called()
+
+
+def test_sends_fetched_programs_to_notify_api(monkeypatch, stub_api):
+    monkeypatch.setenv("ANNICT_ENDPOINT", stub_api.url)
+    monkeypatch.setenv("NOTIFY_ENDPOINT", stub_api.url)
+    program = {
+        "started_at": "2025-07-10T13:30:00.000Z",
+        "channel": {"name": "TOKYO MX"},
+        "work": {"title": "title"},
+        "episode": {"number_text": "第1話", "title": "サブタイトル"},
+    }
+    stub_api.body = json.dumps({"programs": [program]}).encode()
+
+    lambda_function.lambda_handler({}, {})
+
+    fetch, push = stub_api.requests
+    assert fetch.path.startswith("/v1/me/programs?")
+    assert push.path == "/notify"
+    assert json.loads(push.body) == {
+        "messages": ["title\n2025/07/10 22:30:00\nTOKYO MX\n第1話 サブタイトル"]
+    }
 
 
 def test_flushes_logs_after_handling():
