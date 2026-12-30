@@ -50,7 +50,7 @@ jobs:
           while IFS= read -r f; do
             case "$f" in
               src/* | tests/* | tf/* | scripts/* | \
-              pyproject.toml | uv.lock | .python-version | Containerfile | \
+              pyproject.toml | uv.lock | .python-version | Containerfile | Makefile | \
               .pre-commit-config.yaml | flake.nix | flake.lock | \
               .github/workflows/ci.yml)
                 echo "matched: $f"
@@ -60,7 +60,7 @@ jobs:
             # 検査の決まり（フックとそのバージョン）やツールのバージョンが変わったら、
             # 変わっていないファイルも結果が変わりうるので、すべてのファイルを検査する
             case "$f" in
-              .pre-commit-config.yaml | flake.nix | flake.lock | uv.lock)
+              .pre-commit-config.yaml | Makefile | flake.nix | flake.lock | uv.lock)
                 all_files=true
                 ;;
             esac
@@ -118,10 +118,6 @@ jobs:
         with:
           # deploy.yml と揃える
           terraform_version: 1.17.1
-
-      # backend（S3）に接続しないので AWS の認証情報は不要
-      - name: Terraform init (for validate)
-        run: terraform -chdir=tf init -backend=false -input=false
 
       # pre-commit/action は内部で Node.js 20 向けの actions/cache を使うため、直接実行する。
       # PR では、手元でコミットするときと同じく、変わったファイルだけを検査する（changes ジョブの all_files を参照）
