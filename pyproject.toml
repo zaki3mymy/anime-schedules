@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "mutmut>=3.8.1",
     "pytest>=8.3.5",
     "ruff>=0.16.9",
 ]
@@ -24,6 +25,15 @@ dev = [
 [tool.uv]
 # uv のバージョン。CI（setup-uv）もローカルもこの範囲の uv を使う。
 required-version = ">=0.13,<0.14"
+
+[tool.pytest.ini_options]
+# 指定しないと、mutmut が mutants/ に作るテストのコピーまで拾う
+testpaths = ["tests"]
+
+[tool.mutmut]
+source_paths = ["src/"]
+# ログの文言はテストで固定しないので、ミュータントを作らない
+do_not_mutate_patterns = ['logger\.']
 
 [tool.ruff.format]
 # パスを渡さないと、Markdown の中の Python のコードも整形するので外す（フックは .py を変えたときだけ動く）
