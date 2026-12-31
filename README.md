@@ -76,12 +76,28 @@ uv run python src/anime_schedules/lambda_function.py
 
 テストや lint などのコマンドは、[Makefile](Makefile) のターゲットにまとめている。`make` だけを実行すると、一覧が出る。
 ```
-make test         # テスト
-make lint         # lint（1つの検査だけを動かすとき）
-make pre-commit   # コミットのときの検査を、すべてのファイルにする
+make test            # テスト
+make mutation-test   # ミューテーションテスト
+make lint            # lint（1つの検査だけを動かすとき）
+make pre-commit      # コミットのときの検査を、すべてのファイルにする
 ```
 
 pre-commit のフックも、これらのターゲットを呼ぶ。CI も同じフックを使う。
+
+### ミューテーションテスト
+
+[mutmut](https://github.com/boxed/mutmut) で、テストの検証の強さを確かめる。ソースを少し書き換えたもの（ミュータント）ごとにテストを動かし、テストが失敗しなかったもの（survived）が、「実行はしているが結果を確かめていない」箇所になる。
+
+```bash
+make mutation-test             # 実行（作業用に mutants/ が作られる）
+uv run mutmut results          # survived の一覧
+uv run mutmut show <名前>       # ミュータントの差分を表示
+```
+
+- `.github/workflows/mutation-test.yml` が、毎週月曜 8:07（日本時間）に実行し、`scripts/mutation_report.py` で survived を高・中・低に分ける。高・中（演算子・条件・数値の変更、値の `None` への置き換え、引数の削除など）があれば issue にまとめ、0 件になったらその issue をクローズする。Actions の画面から手でも動かせる。
+- issue の候補は、テストを足すか、書き換えても振る舞いが変わらないものなら、その行に `# pragma: no mutate` を付けて解消する。
+- mutmut は、デコレータの付いた関数（`_fetch_schedule`・`_push_message`）のミュータントを作らない。issue にも出ないので、これらを変えたときは、テストが結果を確かめているかを別に見る。
+- 設定は `pyproject.toml` の `[tool.mutmut]` にある。ログの文言はテストで固定しないので、`logger.` を含む行のミュータントは作らない。
 
 
 ## Local Development

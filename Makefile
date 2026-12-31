@@ -15,6 +15,10 @@ help: ## ターゲットの一覧を出す
 test: ## テストをする
 	uv run pytest
 
+.PHONY: mutation-test
+mutation-test: ## ミューテーションテストをする（コードをわざと壊し、テストが失敗するかを確かめる。結果は uv run mutmut results）
+	uv run mutmut run
+
 .PHONY: lint
 lint: ## lint をする（ruff。直せるものは直す）
 	uv run ruff check --fix
